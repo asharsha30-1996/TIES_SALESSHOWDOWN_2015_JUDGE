@@ -38,62 +38,13 @@
 //   return router;
 // };
 
-// BACKEND/routes/studentRoutes.js - Updated version
+
 // BACKEND/routes/studentRoutes.js - Updated version
 const express = require('express');
 const router = express.Router();
 
 module.exports = function(db) {
   
-  // NEW ROUTE: Mark student as absent/present
-  router.post('/markAbsent', async (req, res) => {
-    try {
-      const { roomNumber, studentId, studentName, judgeName, isAbsent } = req.body;
-
-      if (!roomNumber || !studentId || !judgeName) {
-        return res.status(400).json({ message: 'Invalid request data' });
-      }
-
-      console.log(`Marking student ${studentName} as ${isAbsent ? 'absent' : 'present'}`);
-
-      if (isAbsent) {
-        // Save absence record
-        await db.collection('individual_scores').updateOne(
-          { 
-            roomNumber: parseInt(roomNumber), 
-            studentId: studentId,
-            judgeName: judgeName 
-          },
-          {
-            $set: {
-              studentName: studentName,
-              isAbsent: true,
-              markedAbsentAt: new Date()
-            },
-            $unset: {
-              componentScores: "",
-              weightedMean: ""
-            }
-          },
-          { upsert: true }
-        );
-      } else {
-        // Remove absence record
-        await db.collection('individual_scores').deleteOne({
-          roomNumber: parseInt(roomNumber),
-          studentId: studentId,
-          judgeName: judgeName,
-          isAbsent: true
-        });
-      }
-
-      res.status(200).json({ message: `Student marked as ${isAbsent ? 'absent' : 'present'}` });
-    } catch (error) {
-      console.error('Error marking absent:', error);
-      res.status(500).json({ message: 'Error updating attendance status' });
-    }
-  });
-
   // NEW ROUTE: Save individual student score (real-time saving)
   router.post('/saveScore', async (req, res) => {
     try {
@@ -148,16 +99,10 @@ module.exports = function(db) {
       // Convert array to object with studentId as key for easier frontend use
       const scoresMap = {};
       scores.forEach(score => {
-        if (score.isAbsent) {
-          scoresMap[score.studentId] = {
-            isAbsent: true
-          };
-        } else {
-          scoresMap[score.studentId] = {
-            componentScores: score.componentScores,
-            weightedMean: score.weightedMean
-          };
-        }
+        scoresMap[score.studentId] = {
+          componentScores: score.componentScores,
+          weightedMean: score.weightedMean
+        };
       });
 
       res.status(200).json(scoresMap);
@@ -214,16 +159,14 @@ module.exports = function(db) {
   // EXISTING ROUTE: Submit all scores (keep as is with minor enhancement)
   router.post('/submitAllScores', async (req, res) => {
     try {
-      const { roomNumber, judgeName, bestCandidate, scores, absentStudents } = req.body;
+      const { roomNumber, judgeName, bestCandidate, scores } = req.body;
 
       // Validate request data
-      if (!roomNumber || !judgeName || !scores || !Array.isArray(scores)) {
+      if (!roomNumber || !judgeName || !bestCandidate || !scores || !Array.isArray(scores)) {
         return res.status(400).json({ message: 'Invalid request data' });
       }
 
       console.log('Final submission - Room:', roomNumber, 'Judge:', judgeName);
-      console.log('Present students scored:', scores.length);
-      console.log('Absent students:', absentStudents ? absentStudents.length : 0);
 
       // Store the final submission in scores_buyer collection
       await db.collection('scores_buyer').insertOne({
@@ -231,7 +174,6 @@ module.exports = function(db) {
         judgeName,
         bestCandidate,
         scores,
-        absentStudents: absentStudents || [],
         submittedAt: new Date()
       });
 

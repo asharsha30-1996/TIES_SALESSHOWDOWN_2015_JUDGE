@@ -248,8 +248,6 @@
 
 // export default RoomPage;
 
-// FRONTEND/src/components/RoomPage.js - Enhanced version
-// FRONTEND/src/components/RoomPage.js - Enhanced version
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 
@@ -267,9 +265,6 @@ function RoomPage() {
   const [newStudentName, setNewStudentName] = useState('');
   const [hasSubmittedFinal, setHasSubmittedFinal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [absentStudents, setAbsentStudents] = useState({});
-  const [showAbsentConfirmation, setShowAbsentConfirmation] = useState(false);
-  const [unscoredList, setUnscoredList] = useState([]);
 
   useEffect(() => {
     // Load judge name from localStorage if exists
@@ -316,70 +311,19 @@ function RoomPage() {
           // Reconstruct the scores state from saved data
           const reconstructedScores = {};
           const savedStatus = {};
-          const absentStatus = {};
           
           Object.keys(savedScores).forEach(studentId => {
-            if (savedScores[studentId].isAbsent) {
-              absentStatus[studentId] = true;
-            } else {
-              reconstructedScores[studentId] = savedScores[studentId].componentScores;
-              savedStatus[studentId] = true;
-            }
+            reconstructedScores[studentId] = savedScores[studentId].componentScores;
+            savedStatus[studentId] = true;
           });
           
           setStudentScores(reconstructedScores);
           setScoreSaved(savedStatus);
-          setAbsentStudents(absentStatus);
           console.log('Loaded saved scores for', Object.keys(savedScores).length, 'students');
         }
       }
     } catch (error) {
       console.error('Error loading saved scores:', error);
-    }
-  };
-
-  const handleMarkAbsent = async (student) => {
-    if (!judgeName.trim()) {
-      alert('Please enter your judge name before marking attendance.');
-      return;
-    }
-
-    const isCurrentlyAbsent = absentStudents[student.id];
-    
-    try {
-      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/markAbsent`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          roomNumber: roomId,
-          studentId: student.id,
-          studentName: student.name,
-          judgeName: judgeName.trim(),
-          isAbsent: !isCurrentlyAbsent
-        }),
-      });
-
-      if (response.ok) {
-        if (!isCurrentlyAbsent) {
-          // Mark as absent
-          setAbsentStudents({ ...absentStudents, [student.id]: true });
-          // Remove any scores for this student
-          const newScores = { ...studentScores };
-          delete newScores[student.id];
-          setStudentScores(newScores);
-          setScoreSaved({ ...scoreSaved, [student.id]: false });
-        } else {
-          // Mark as present
-          const newAbsent = { ...absentStudents };
-          delete newAbsent[student.id];
-          setAbsentStudents(newAbsent);
-        }
-      }
-    } catch (error) {
-      console.error('Error marking absent:', error);
-      alert('Error updating attendance status');
     }
   };
 
@@ -542,52 +486,15 @@ function RoomPage() {
   };
 
   const handleSubmitAllScores = () => {
-    // Find unscored students (not marked absent and no scores saved)
-    const unscoredStudents = students.filter(student => 
-      !absentStudents[student.id] && !scoreSaved[student.id]
-    );
+    // Check if any student doesn't have saved scores
+    const unsavedStudents = students.filter(student => !scoreSaved[student.id]);
     
-    if (unscoredStudents.length > 0) {
-      setUnscoredList(unscoredStudents);
-      setShowAbsentConfirmation(true);
+    if (unsavedStudents.length > 0) {
+      const unsavedNames = unsavedStudents.map(s => s.name).join(', ');
+      alert(`Please save scores for all students before final submission. Unsaved: ${unsavedNames}`);
       return;
     }
 
-    proceedWithFinalSubmission();
-  };
-
-  const handleAbsentConfirmation = (proceedAnyway) => {
-    setShowAbsentConfirmation(false);
-    
-    if (proceedAnyway) {
-      // Mark unscored students as absent automatically
-      const newAbsent = { ...absentStudents };
-      unscoredList.forEach(student => {
-        newAbsent[student.id] = true;
-      });
-      setAbsentStudents(newAbsent);
-      
-      // Save absent status for these students
-      unscoredList.forEach(student => {
-        fetch(`${process.env.REACT_APP_BACKEND_URL}/api/markAbsent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            roomNumber: roomId,
-            studentId: student.id,
-            studentName: student.name,
-            judgeName: judgeName.trim(),
-            isAbsent: true
-          }),
-        });
-      });
-      
-      setTimeout(() => proceedWithFinalSubmission(), 500);
-    }
-    setUnscoredList([]);
-  };
-
-  const proceedWithFinalSubmission = () => {
     const trimmedName = judgeName.trim();
     if (!trimmedName) {
       alert('Please provide the judge name before submitting.');
@@ -605,9 +512,7 @@ function RoomPage() {
       return;
     }
 
-    // Only require best candidate if there are scored students
-    const scoredStudents = students.filter(s => scoreSaved[s.id] && !absentStudents[s.id]);
-    if (scoredStudents.length > 0 && !bestCandidate.trim()) {
+    if (!bestCandidate.trim()) {
       alert('Please select the best candidate before submitting.');
       return;
     }
@@ -616,18 +521,12 @@ function RoomPage() {
     const scoresData = {
       roomNumber: roomId,
       judgeName: trimmedName,
-      bestCandidate: bestCandidate || 'N/A (All students absent)',
-      scores: [],
-      absentStudents: []
+      bestCandidate: bestCandidate,
+      scores: []
     };
 
     students.forEach(student => {
-      if (absentStudents[student.id]) {
-        scoresData.absentStudents.push({
-          studentId: student.id,
-          studentName: student.name
-        });
-      } else if (studentScores[student.id]) {
+      if (studentScores[student.id]) {
         const componentScores = studentScores[student.id];
         const weightedMean = calculateWeightedMean(componentScores);
 
@@ -730,83 +629,21 @@ function RoomPage() {
       <div className="student-list-container">
         <div className="student-list">
           {filteredStudents.map((student, index) => (
-            <div key={index} className="student-box" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div key={index} className="student-box">
               <button 
                 className={scoreSaved[student.id] ? "saved" : ""} 
                 onClick={() => handleStudentClick(student)}
-                disabled={absentStudents[student.id]}
                 style={{ 
-                  backgroundColor: absentStudents[student.id] ? '#f8d7da' : (scoreSaved[student.id] ? '#d4edda' : '#f8f9fa'),
-                  color: absentStudents[student.id] ? '#721c24' : (scoreSaved[student.id] ? '#155724' : '#212529'),
-                  opacity: absentStudents[student.id] ? 0.7 : 1,
-                  textDecoration: absentStudents[student.id] ? 'line-through' : 'none',
-                  flex: 1
+                  backgroundColor: scoreSaved[student.id] ? '#d4edda' : '#f8f9fa',
+                  color: scoreSaved[student.id] ? '#155724' : '#212529'
                 }}
               >
-                {student.name} {absentStudents[student.id] ? '(Absent)' : (scoreSaved[student.id] && '✓')}
-              </button>
-              <button
-                onClick={() => handleMarkAbsent(student)}
-                style={{
-                  padding: '5px 10px',
-                  backgroundColor: absentStudents[student.id] ? '#28a745' : '#dc3545',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '3px',
-                  cursor: 'pointer',
-                  fontSize: '12px'
-                }}
-                title={absentStudents[student.id] ? 'Mark as Present' : 'Mark as Absent'}
-              >
-                {absentStudents[student.id] ? 'Present' : 'Absent'}
+                {student.name} {scoreSaved[student.id] && '✓'}
               </button>
             </div>
           ))}
         </div>
       </div>
-
-      {showAbsentConfirmation && (
-        <div className="overlay">
-          <div className="form-container" style={{ maxWidth: '500px' }}>
-            <h3>⚠️ Unscored Students Detected</h3>
-            <p>The following students have not been scored:</p>
-            <ul style={{ textAlign: 'left', maxHeight: '200px', overflowY: 'auto' }}>
-              {unscoredList.map(student => (
-                <li key={student.id}>{student.name} (ID: {student.id})</li>
-              ))}
-            </ul>
-            <p><strong>Would you like to:</strong></p>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '20px' }}>
-              <button
-                onClick={() => handleAbsentConfirmation(true)}
-                style={{
-                  padding: '10px 20px',
-                  backgroundColor: '#ffc107',
-                  color: '#000',
-                  border: 'none',
-                  borderRadius: '5px',
-                  cursor: 'pointer'
-                }}
-              >
-                Mark as Absent & Submit
-              </button>
-              <button
-                onClick={() => handleAbsentConfirmation(false)}
-                style={{
-                  padding: '10px 20px',
-                  backgroundColor: '#007bff',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '5px',
-                  cursor: 'pointer'
-                }}
-              >
-                Go Back & Score Them
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {selectedStudent && (
         <div className="overlay">
@@ -870,7 +707,7 @@ function RoomPage() {
             onChange={(e) => setBestCandidate(e.target.value)}
           >
             <option value="">Select</option>
-            {students.filter(s => !absentStudents[s.id]).map(student => (
+            {students.map(student => (
               <option key={student.id} value={student.name}>{student.name}</option>
             ))}
           </select>
