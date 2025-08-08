@@ -1,3 +1,254 @@
+// import React, { useEffect, useState } from 'react';
+// import { useParams, Link } from 'react-router-dom';
+
+// function RoomPage() {
+//   const { roomId } = useParams();
+//   const [students, setStudents] = useState([]);
+//   const [selectedStudent, setSelectedStudent] = useState(null);
+//   const [studentScores, setStudentScores] = useState({});
+//   const [searchQuery, setSearchQuery] = useState('');
+//   const [judgeName, setJudgeName] = useState('');
+//   const [bestCandidate, setBestCandidate] = useState('');
+//   const [scoreSaved, setScoreSaved] = useState(false);
+
+//   useEffect(() => {
+//     const fetchStudents = async () => {
+//       try {
+//         const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/rooms/${roomId}`); 
+//        	console.log(`${process.env.REACT_APP_BACKEND_URL}/api/rooms/${roomId}`);
+// 	 if (response.ok) {
+//           const data = await response.json();
+//           setStudents(data);
+//         } else {
+//           console.error('Failed to fetch students:', response.status);
+//         }
+//       } catch (error) {
+//         console.error('Error fetching students:', error);
+//       }
+//     };
+
+//     fetchStudents();
+//   }, [roomId]);
+
+//   const handleStudentClick = (student) => {
+//     setSelectedStudent(student);
+//     const initialScores = studentScores[student.id] || {
+//       Attention: 50,
+//       Discovery: 50,
+//       Solution: 50,
+//       Commitment: 50,
+//       Objections: 50,
+//       Non_Verbals: 50,
+//     };
+//     setStudentScores({ ...studentScores, [student.id]: initialScores });
+//     setScoreSaved(false);
+//   };
+
+//   const handleCloseForm = () => {
+//     setSelectedStudent(null);
+//     if (!scoreSaved) {
+//       setScoreSaved(true);
+//     }
+//   };
+
+//   const handleSliderChange = (e, param) => {
+//     const newScores = { ...studentScores };
+//     newScores[selectedStudent.id][param] = parseInt(e.target.value);
+//     setStudentScores(newScores);
+//     setScoreSaved(false);
+//   };
+
+//   const handleSubmitScore = () => {
+//     setStudentScores({ ...studentScores, [selectedStudent.id]: studentScores[selectedStudent.id] });
+//     setSelectedStudent(null);
+//     setScoreSaved(true);
+//   };
+
+//   const calculateWeightedMean = (scores) => {
+//     const weights = {
+//       Attention: 0.1,
+//       Discovery: 0.4,
+//       Solution: 0.2,
+//       Commitment: 0.1,
+//       Objections: 0.1,
+//       Non_Verbals: 0.1,
+//     };
+
+//     let totalWeightedScore = 0;
+//     let totalWeight = 0;
+
+//     for (const [component, score] of Object.entries(scores)) {
+//       totalWeightedScore += score * weights[component];
+//       totalWeight += weights[component];
+//     }
+
+//     return totalWeightedScore / totalWeight;
+//   };
+
+//   const handleSubmitAllScores = () => {
+//     // Check if any scores are missing
+//     const missingScores = Object.keys(studentScores).find(studentId => {
+//       const scoreValues = Object.values(studentScores[studentId]);
+//       return scoreValues.includes(undefined);
+//     });
+
+//     if (missingScores) {
+//       alert('Please fill all scores for each student before submitting.');
+//       return;
+//     }
+
+//     const trimmedName = judgeName.trim();
+//     // Check if judge name is missing or invalid
+//     if (!trimmedName) {
+//       alert('Please provide the judge name before submitting.');
+//       return;
+//     }
+
+//     if (trimmedName.length < 2 || trimmedName.length > 50) {
+//       alert('Judge name must be between 2 and 50 characters.');
+//       return;
+//     }
+
+//     const validNameRegex = /^[A-Za-z\s'-]+$/;
+//     if (!validNameRegex.test(trimmedName)) {
+//       alert('Judge name contains invalid characters.');
+//       return;
+//     }
+
+//     // Check if best candidate is not chosen
+//     if (!bestCandidate.trim()) {
+//       alert('Please select the best candidate before submitting.');
+//       return;
+//     }
+
+//     // Proceed with submitting scores
+//     const scoresData = {
+//       roomNumber: roomId,
+//       judgeName: trimmedName,
+//       bestCandidate: bestCandidate,
+//       scores: []
+//     };
+
+//     Object.keys(studentScores).forEach(studentId => {
+//       const student = students.find(student => student.id === studentId);
+//       const componentScores = studentScores[studentId];
+//       const weightedMean = calculateWeightedMean(componentScores);
+
+//       scoresData.scores.push({
+//         studentName: student.name,
+//         componentScores: componentScores,
+//         weightedMean: weightedMean.toFixed(2) // Round to 2 decimal places
+//       });
+//     });
+
+//     fetch(`${process.env.REACT_APP_BACKEND_URL}/api/submitAllScores`, {
+//       method: 'POST',
+//       headers: {
+//         'Content-Type': 'application/json',
+//       },
+//       body: JSON.stringify(scoresData),
+//     })
+//       .then(response => {
+//         if (response.ok) {
+//           console.log('All scores submitted successfully');
+//           setStudentScores({});
+//           alert('All scores submitted successfully! Thank you.');
+//         } else {
+//           console.error('Failed to submit scores:', response.status);
+//           alert('Failed to submit scores. Please try again later.');
+//         }
+//       })
+//       .catch(error => {
+//         console.error('Error submitting scores:', error);
+//         alert('An error occurred while submitting scores. Please try again later.');
+//       });
+//   };
+
+//   const filteredStudents = students.filter(student => {
+//     const fullName = student.name.toLowerCase();
+//     const query = searchQuery.toLowerCase();
+//     return fullName.includes(query);
+//   });
+
+//   return (
+//     <div className='student-container'>
+//       <h2>ROOM {roomId}</h2>
+//       <Link to="/">Back to Homepage</Link>
+//       <input
+//         type="text"
+//         placeholder="Search students..."
+//         value={searchQuery}
+//         onChange={(e) => setSearchQuery(e.target.value)}
+//       />
+//       <div className="student-list-container">
+//         <div className="student-list">
+//           {filteredStudents.map((student, index) => (
+//             <div key={index} className="student-box">
+//               <button className={studentScores[student.id] && scoreSaved ? "saved" : ""} onClick={() => handleStudentClick(student)}>{student.name}</button>
+//             </div>
+//           ))}
+//         </div>
+//       </div>
+//       {selectedStudent && (
+//         <div className="overlay">
+//           <div className="form-container">
+//             <form>
+//               <div className="form-group">
+//                 <label htmlFor="firstName">Participant Name :</label>
+//                 <input type="text" id="firstName" value={selectedStudent.name} readOnly />
+//               </div>
+//               {Object.entries(studentScores[selectedStudent.id] || {}).map(([param, value]) => (
+//                 <div key={param} className="form-group">
+//                   <label htmlFor={param}>{param[0].toUpperCase() + param.slice(1)}:</label>
+//                   <input
+//                     type="range"
+//                     id={param}
+//                     className="slider"
+//                     min="0"
+//                     max="100"
+//                     value={value}
+//                     onChange={(e) => handleSliderChange(e, param)}
+//                   />
+//                   <span>{value}</span>
+//                 </div>
+//               ))}
+//               <div className="form-group">
+//                 <label>Total Score:</label>
+//                 <span className="total-score">
+//                   {Object.values(studentScores[selectedStudent.id] || {}).reduce((acc, val) => acc + val, 0)}/600
+//                 </span>
+//               </div>
+//               <button type="button" onClick={handleSubmitScore}>Save Score</button>
+//               <button type="button" onClick={handleCloseForm}>Close</button>
+//             </form>
+//           </div>
+//         </div>
+//       )}
+//       <div className="judge-form">
+//         <div className="form-group">
+//           <label htmlFor="judgeName">Judge Name:</label>
+//           <input type="text" id="judgeName" value={judgeName} onChange={(e) => setJudgeName(e.target.value)} />
+//         </div>
+//         <div className="form-group">
+//           <label htmlFor="bestCandidate">Best Candidate:</label>
+//           <select id="bestCandidate" value={bestCandidate} onChange={(e) => setBestCandidate(e.target.value)}>
+//             <option value="">Select</option>
+//             {students.map(student => (
+//               <option key={student.id} value={student.name}>{student.name}</option>
+//             ))}
+//           </select>
+//         </div>
+//       </div>
+//       <button className="submit-button" type="button" onClick={handleSubmitAllScores}>
+//         Submit All Scores
+//       </button>
+//     </div>
+//   );
+// }
+
+// export default RoomPage;
+
+// FRONTEND/src/components/RoomPage.js - Enhanced version
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 
@@ -9,26 +260,94 @@ function RoomPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [judgeName, setJudgeName] = useState('');
   const [bestCandidate, setBestCandidate] = useState('');
-  const [scoreSaved, setScoreSaved] = useState(false);
+  const [scoreSaved, setScoreSaved] = useState({});
+  const [showAddStudent, setShowAddStudent] = useState(false);
+  const [newStudentId, setNewStudentId] = useState('');
+  const [newStudentName, setNewStudentName] = useState('');
+  const [hasSubmittedFinal, setHasSubmittedFinal] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/rooms/${roomId}`); 
-       	console.log(`${process.env.REACT_APP_BACKEND_URL}/api/rooms/${roomId}`);
-	 if (response.ok) {
-          const data = await response.json();
-          setStudents(data);
-        } else {
-          console.error('Failed to fetch students:', response.status);
-        }
-      } catch (error) {
-        console.error('Error fetching students:', error);
-      }
-    };
-
+    // Load judge name from localStorage if exists
+    const savedJudgeName = localStorage.getItem('judgeName');
+    if (savedJudgeName) {
+      setJudgeName(savedJudgeName);
+    }
+    
     fetchStudents();
   }, [roomId]);
+
+  useEffect(() => {
+    // Load previously saved scores when judge name is set
+    if (judgeName) {
+      loadSavedScores();
+      checkPreviousSubmission();
+    }
+  }, [judgeName, roomId]);
+
+  const fetchStudents = async () => {
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/rooms/${roomId}`);
+      if (response.ok) {
+        const data = await response.json();
+        setStudents(data);
+      } else {
+        console.error('Failed to fetch students:', response.status);
+      }
+    } catch (error) {
+      console.error('Error fetching students:', error);
+    }
+  };
+
+  const loadSavedScores = async () => {
+    if (!judgeName) return;
+    
+    try {
+      const response = await fetch(
+        `${process.env.REACT_APP_BACKEND_URL}/api/getSavedScores/${roomId}/${judgeName}`
+      );
+      if (response.ok) {
+        const savedScores = await response.json();
+        if (Object.keys(savedScores).length > 0) {
+          // Reconstruct the scores state from saved data
+          const reconstructedScores = {};
+          const savedStatus = {};
+          
+          Object.keys(savedScores).forEach(studentId => {
+            reconstructedScores[studentId] = savedScores[studentId].componentScores;
+            savedStatus[studentId] = true;
+          });
+          
+          setStudentScores(reconstructedScores);
+          setScoreSaved(savedStatus);
+          console.log('Loaded saved scores for', Object.keys(savedScores).length, 'students');
+        }
+      }
+    } catch (error) {
+      console.error('Error loading saved scores:', error);
+    }
+  };
+
+  const checkPreviousSubmission = async () => {
+    if (!judgeName) return;
+    
+    try {
+      const response = await fetch(
+        `${process.env.REACT_APP_BACKEND_URL}/api/checkSubmission/${roomId}/${judgeName}`
+      );
+      if (response.ok) {
+        const data = await response.json();
+        if (data.hasSubmitted) {
+          setHasSubmittedFinal(true);
+          if (data.submission) {
+            setBestCandidate(data.submission.bestCandidate || '');
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error checking submission:', error);
+    }
+  };
 
   const handleStudentClick = (student) => {
     setSelectedStudent(student);
@@ -41,27 +360,17 @@ function RoomPage() {
       Non_Verbals: 50,
     };
     setStudentScores({ ...studentScores, [student.id]: initialScores });
-    setScoreSaved(false);
   };
 
   const handleCloseForm = () => {
     setSelectedStudent(null);
-    if (!scoreSaved) {
-      setScoreSaved(true);
-    }
   };
 
   const handleSliderChange = (e, param) => {
     const newScores = { ...studentScores };
     newScores[selectedStudent.id][param] = parseInt(e.target.value);
     setStudentScores(newScores);
-    setScoreSaved(false);
-  };
-
-  const handleSubmitScore = () => {
-    setStudentScores({ ...studentScores, [selectedStudent.id]: studentScores[selectedStudent.id] });
-    setSelectedStudent(null);
-    setScoreSaved(true);
+    setScoreSaved({ ...scoreSaved, [selectedStudent.id]: false });
   };
 
   const calculateWeightedMean = (scores) => {
@@ -85,20 +394,109 @@ function RoomPage() {
     return totalWeightedScore / totalWeight;
   };
 
-  const handleSubmitAllScores = () => {
-    // Check if any scores are missing
-    const missingScores = Object.keys(studentScores).find(studentId => {
-      const scoreValues = Object.values(studentScores[studentId]);
-      return scoreValues.includes(undefined);
-    });
+  const handleSubmitScore = async () => {
+    if (!judgeName.trim()) {
+      alert('Please enter your judge name at the bottom of the page before saving scores.');
+      return;
+    }
 
-    if (missingScores) {
-      alert('Please fill all scores for each student before submitting.');
+    // Save judge name to localStorage
+    localStorage.setItem('judgeName', judgeName.trim());
+
+    const student = students.find(s => s.id === selectedStudent.id);
+    const componentScores = studentScores[selectedStudent.id];
+    const weightedMean = calculateWeightedMean(componentScores);
+
+    setIsLoading(true);
+    
+    try {
+      // Save to database in real-time
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/saveScore`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          roomNumber: roomId,
+          studentId: selectedStudent.id,
+          studentName: student.name,
+          judgeName: judgeName.trim(),
+          componentScores: componentScores,
+          weightedMean: weightedMean.toFixed(2)
+        }),
+      });
+
+      if (response.ok) {
+        console.log('Score saved for', student.name);
+        setScoreSaved({ ...scoreSaved, [selectedStudent.id]: true });
+        setSelectedStudent(null);
+        alert(`Score saved successfully for ${student.name}`);
+      } else {
+        alert('Failed to save score. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error saving score:', error);
+      alert('An error occurred while saving score.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAddStudent = async () => {
+    if (!newStudentId.trim() || !newStudentName.trim()) {
+      alert('Please enter both student ID and name.');
+      return;
+    }
+
+    setIsLoading(true);
+    
+    try {
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/addStudent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          roomNumber: roomId,
+          studentId: newStudentId.trim(),
+          studentName: newStudentName.trim()
+        }),
+      });
+
+      if (response.ok) {
+        // Add to local state
+        const newStudent = { id: newStudentId.trim(), name: newStudentName.trim() };
+        setStudents([...students, newStudent]);
+        
+        // Clear form
+        setNewStudentId('');
+        setNewStudentName('');
+        setShowAddStudent(false);
+        
+        alert('Student added successfully!');
+      } else {
+        const error = await response.json();
+        alert(error.message || 'Failed to add student.');
+      }
+    } catch (error) {
+      console.error('Error adding student:', error);
+      alert('An error occurred while adding student.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmitAllScores = () => {
+    // Check if any student doesn't have saved scores
+    const unsavedStudents = students.filter(student => !scoreSaved[student.id]);
+    
+    if (unsavedStudents.length > 0) {
+      const unsavedNames = unsavedStudents.map(s => s.name).join(', ');
+      alert(`Please save scores for all students before final submission. Unsaved: ${unsavedNames}`);
       return;
     }
 
     const trimmedName = judgeName.trim();
-    // Check if judge name is missing or invalid
     if (!trimmedName) {
       alert('Please provide the judge name before submitting.');
       return;
@@ -115,13 +513,12 @@ function RoomPage() {
       return;
     }
 
-    // Check if best candidate is not chosen
     if (!bestCandidate.trim()) {
       alert('Please select the best candidate before submitting.');
       return;
     }
 
-    // Proceed with submitting scores
+    // Prepare final submission data
     const scoresData = {
       roomNumber: roomId,
       judgeName: trimmedName,
@@ -129,17 +526,20 @@ function RoomPage() {
       scores: []
     };
 
-    Object.keys(studentScores).forEach(studentId => {
-      const student = students.find(student => student.id === studentId);
-      const componentScores = studentScores[studentId];
-      const weightedMean = calculateWeightedMean(componentScores);
+    students.forEach(student => {
+      if (studentScores[student.id]) {
+        const componentScores = studentScores[student.id];
+        const weightedMean = calculateWeightedMean(componentScores);
 
-      scoresData.scores.push({
-        studentName: student.name,
-        componentScores: componentScores,
-        weightedMean: weightedMean.toFixed(2) // Round to 2 decimal places
-      });
+        scoresData.scores.push({
+          studentName: student.name,
+          componentScores: componentScores,
+          weightedMean: weightedMean.toFixed(2)
+        });
+      }
     });
+
+    setIsLoading(true);
 
     fetch(`${process.env.REACT_APP_BACKEND_URL}/api/submitAllScores`, {
       method: 'POST',
@@ -151,7 +551,7 @@ function RoomPage() {
       .then(response => {
         if (response.ok) {
           console.log('All scores submitted successfully');
-          setStudentScores({});
+          setHasSubmittedFinal(true);
           alert('All scores submitted successfully! Thank you.');
         } else {
           console.error('Failed to submit scores:', response.status);
@@ -161,6 +561,9 @@ function RoomPage() {
       .catch(error => {
         console.error('Error submitting scores:', error);
         alert('An error occurred while submitting scores. Please try again later.');
+      })
+      .finally(() => {
+        setIsLoading(false);
       });
   };
 
@@ -174,32 +577,86 @@ function RoomPage() {
     <div className='student-container'>
       <h2>ROOM {roomId}</h2>
       <Link to="/">Back to Homepage</Link>
+      
+      {hasSubmittedFinal && (
+        <div style={{ padding: '10px', backgroundColor: '#d4edda', color: '#155724', margin: '10px 0', borderRadius: '5px' }}>
+          ✓ You have already submitted final scores for this room
+        </div>
+      )}
+
+      <button 
+        onClick={() => setShowAddStudent(!showAddStudent)}
+        style={{ margin: '10px 0', padding: '10px', backgroundColor: '#007bff', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer' }}
+        disabled={isLoading}
+      >
+        {showAddStudent ? 'Cancel' : 'Add New Student'}
+      </button>
+
+      {showAddStudent && (
+        <div style={{ padding: '15px', backgroundColor: '#f8f9fa', borderRadius: '5px', margin: '10px 0' }}>
+          <h3>Add New Student</h3>
+          <input
+            type="text"
+            placeholder="Student ID (e.g., 123456789)"
+            value={newStudentId}
+            onChange={(e) => setNewStudentId(e.target.value)}
+            style={{ margin: '5px', padding: '8px', width: '200px' }}
+          />
+          <input
+            type="text"
+            placeholder="Student Name"
+            value={newStudentName}
+            onChange={(e) => setNewStudentName(e.target.value)}
+            style={{ margin: '5px', padding: '8px', width: '200px' }}
+          />
+          <button 
+            onClick={handleAddStudent}
+            disabled={isLoading}
+            style={{ margin: '5px', padding: '8px 15px', backgroundColor: '#28a745', color: 'white', border: 'none', borderRadius: '3px', cursor: 'pointer' }}
+          >
+            {isLoading ? 'Adding...' : 'Add Student'}
+          </button>
+        </div>
+      )}
+
       <input
         type="text"
         placeholder="Search students..."
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
+        style={{ margin: '10px 0', padding: '8px', width: '300px' }}
       />
+
       <div className="student-list-container">
         <div className="student-list">
           {filteredStudents.map((student, index) => (
             <div key={index} className="student-box">
-              <button className={studentScores[student.id] && scoreSaved ? "saved" : ""} onClick={() => handleStudentClick(student)}>{student.name}</button>
+              <button 
+                className={scoreSaved[student.id] ? "saved" : ""} 
+                onClick={() => handleStudentClick(student)}
+                style={{ 
+                  backgroundColor: scoreSaved[student.id] ? '#d4edda' : '#f8f9fa',
+                  color: scoreSaved[student.id] ? '#155724' : '#212529'
+                }}
+              >
+                {student.name} {scoreSaved[student.id] && '✓'}
+              </button>
             </div>
           ))}
         </div>
       </div>
+
       {selectedStudent && (
         <div className="overlay">
           <div className="form-container">
             <form>
               <div className="form-group">
-                <label htmlFor="firstName">Participant Name :</label>
+                <label htmlFor="firstName">Participant Name:</label>
                 <input type="text" id="firstName" value={selectedStudent.name} readOnly />
               </div>
               {Object.entries(studentScores[selectedStudent.id] || {}).map(([param, value]) => (
                 <div key={param} className="form-group">
-                  <label htmlFor={param}>{param[0].toUpperCase() + param.slice(1)}:</label>
+                  <label htmlFor={param}>{param.replace('_', ' ')}:</label>
                   <input
                     type="range"
                     id={param}
@@ -213,25 +670,43 @@ function RoomPage() {
                 </div>
               ))}
               <div className="form-group">
-                <label>Total Score:</label>
+                <label>Weighted Score:</label>
                 <span className="total-score">
-                  {Object.values(studentScores[selectedStudent.id] || {}).reduce((acc, val) => acc + val, 0)}/600
+                  {calculateWeightedMean(studentScores[selectedStudent.id] || {}).toFixed(2)}
                 </span>
               </div>
-              <button type="button" onClick={handleSubmitScore}>Save Score</button>
+              <button 
+                type="button" 
+                onClick={handleSubmitScore}
+                disabled={isLoading}
+                style={{ backgroundColor: isLoading ? '#6c757d' : '#28a745' }}
+              >
+                {isLoading ? 'Saving...' : 'Save Score (Real-time)'}
+              </button>
               <button type="button" onClick={handleCloseForm}>Close</button>
             </form>
           </div>
         </div>
       )}
+
       <div className="judge-form">
         <div className="form-group">
           <label htmlFor="judgeName">Judge Name:</label>
-          <input type="text" id="judgeName" value={judgeName} onChange={(e) => setJudgeName(e.target.value)} />
+          <input 
+            type="text" 
+            id="judgeName" 
+            value={judgeName} 
+            onChange={(e) => setJudgeName(e.target.value)}
+            onBlur={() => localStorage.setItem('judgeName', judgeName.trim())}
+          />
         </div>
         <div className="form-group">
           <label htmlFor="bestCandidate">Best Candidate:</label>
-          <select id="bestCandidate" value={bestCandidate} onChange={(e) => setBestCandidate(e.target.value)}>
+          <select 
+            id="bestCandidate" 
+            value={bestCandidate} 
+            onChange={(e) => setBestCandidate(e.target.value)}
+          >
             <option value="">Select</option>
             {students.map(student => (
               <option key={student.id} value={student.name}>{student.name}</option>
@@ -239,8 +714,14 @@ function RoomPage() {
           </select>
         </div>
       </div>
-      <button className="submit-button" type="button" onClick={handleSubmitAllScores}>
-        Submit All Scores
+
+      <button 
+        className="submit-button" 
+        type="button" 
+        onClick={handleSubmitAllScores}
+        disabled={isLoading || hasSubmittedFinal}
+      >
+        {isLoading ? 'Submitting...' : hasSubmittedFinal ? 'Already Submitted' : 'Submit All Scores (Final)'}
       </button>
     </div>
   );
