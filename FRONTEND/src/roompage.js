@@ -248,6 +248,7 @@
 
 // export default RoomPage;
 
+// FRONTEND/src/components/RoomPage.js - Enhanced version
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 
@@ -265,6 +266,8 @@ function RoomPage() {
   const [newStudentName, setNewStudentName] = useState('');
   const [hasSubmittedFinal, setHasSubmittedFinal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [showUnscoredConfirmation, setShowUnscoredConfirmation] = useState(false);
+  const [unscoredList, setUnscoredList] = useState([]);
 
   useEffect(() => {
     // Load judge name from localStorage if exists
@@ -486,15 +489,28 @@ function RoomPage() {
   };
 
   const handleSubmitAllScores = () => {
-    // Check if any student doesn't have saved scores
-    const unsavedStudents = students.filter(student => !scoreSaved[student.id]);
+    // Find unscored students
+    const unscoredStudents = students.filter(student => !scoreSaved[student.id]);
     
-    if (unsavedStudents.length > 0) {
-      const unsavedNames = unsavedStudents.map(s => s.name).join(', ');
-      alert(`Please save scores for all students before final submission. Unsaved: ${unsavedNames}`);
+    if (unscoredStudents.length > 0) {
+      setUnscoredList(unscoredStudents);
+      setShowUnscoredConfirmation(true);
       return;
     }
 
+    proceedWithFinalSubmission();
+  };
+
+  const handleUnscoredConfirmation = (proceedAnyway) => {
+    setShowUnscoredConfirmation(false);
+    setUnscoredList([]);
+    
+    if (proceedAnyway) {
+      proceedWithFinalSubmission();
+    }
+  };
+
+  const proceedWithFinalSubmission = () => {
     const trimmedName = judgeName.trim();
     if (!trimmedName) {
       alert('Please provide the judge name before submitting.');
@@ -517,7 +533,7 @@ function RoomPage() {
       return;
     }
 
-    // Prepare final submission data
+    // Prepare final submission data - only include scored students
     const scoresData = {
       roomNumber: roomId,
       judgeName: trimmedName,
@@ -526,7 +542,7 @@ function RoomPage() {
     };
 
     students.forEach(student => {
-      if (studentScores[student.id]) {
+      if (studentScores[student.id] && scoreSaved[student.id]) {
         const componentScores = studentScores[student.id];
         const weightedMean = calculateWeightedMean(componentScores);
 
@@ -644,6 +660,66 @@ function RoomPage() {
           ))}
         </div>
       </div>
+
+      {showUnscoredConfirmation && (
+        <div className="overlay">
+          <div className="form-container" style={{ maxWidth: '500px', textAlign: 'center' }}>
+            <h3>⚠️ Incomplete Evaluation</h3>
+            <p style={{ fontSize: '16px', marginBottom: '20px' }}>
+              The following students have not been evaluated yet:
+            </p>
+            <div style={{ 
+              backgroundColor: '#fff3cd', 
+              border: '1px solid #ffc107', 
+              borderRadius: '5px', 
+              padding: '15px', 
+              marginBottom: '20px',
+              maxHeight: '200px',
+              overflowY: 'auto'
+            }}>
+              {unscoredList.map((student, index) => (
+                <div key={student.id} style={{ margin: '5px 0', fontWeight: 'bold' }}>
+                  {index + 1}. {student.name}
+                </div>
+              ))}
+            </div>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '20px' }}>
+              Please go back and score these students, or confirm to submit without their scores.
+            </p>
+            <div style={{ display: 'flex', gap: '15px', justifyContent: 'center' }}>
+              <button
+                onClick={() => handleUnscoredConfirmation(false)}
+                style={{
+                  padding: '12px 30px',
+                  backgroundColor: '#007bff',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '5px',
+                  cursor: 'pointer',
+                  fontSize: '16px',
+                  fontWeight: 'bold'
+                }}
+              >
+                Go Back & Score
+              </button>
+              <button
+                onClick={() => handleUnscoredConfirmation(true)}
+                style={{
+                  padding: '12px 30px',
+                  backgroundColor: '#dc3545',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '5px',
+                  cursor: 'pointer',
+                  fontSize: '16px'
+                }}
+              >
+                Confirm & Submit
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedStudent && (
         <div className="overlay">

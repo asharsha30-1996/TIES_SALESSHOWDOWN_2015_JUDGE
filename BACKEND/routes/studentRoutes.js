@@ -156,7 +156,7 @@ module.exports = function(db) {
     }
   });
 
-  // EXISTING ROUTE: Submit all scores (keep as is with minor enhancement)
+  // EXISTING ROUTE: Submit all scores (simplified - only submits scored students)
   router.post('/submitAllScores', async (req, res) => {
     try {
       const { roomNumber, judgeName, bestCandidate, scores } = req.body;
@@ -167,6 +167,7 @@ module.exports = function(db) {
       }
 
       console.log('Final submission - Room:', roomNumber, 'Judge:', judgeName);
+      console.log('Students scored:', scores.length);
 
       // Store the final submission in scores_buyer collection
       await db.collection('scores_buyer').insertOne({
@@ -174,6 +175,7 @@ module.exports = function(db) {
         judgeName,
         bestCandidate,
         scores,
+        totalStudentsScored: scores.length,
         submittedAt: new Date()
       });
 
