@@ -39,7 +39,7 @@
 // };
 
 // BACKEND/routes/studentRoutes.js - Updated version
-/ BACKEND/routes/studentRoutes.js - Updated version
+// BACKEND/routes/studentRoutes.js - Updated version
 const express = require('express');
 const router = express.Router();
 
