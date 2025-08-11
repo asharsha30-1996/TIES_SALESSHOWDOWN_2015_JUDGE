@@ -249,21 +249,7 @@
 // export default RoomPage;
 
 // FRONTEND/src/components/RoomPage.js - Enhanced version
-const handleSubmitScore = async () => {
-    if (!judgeName.trim()) {
-      alert('Please enter your judge name at the bottom of the page before saving scores.');
-      return;
-    }
-
-    const student = students.find(s => s.id === selectedStudent.id);
-    const componentScores = studentScores[selectedStudent.id];
-    const weightedMean = calculateWeightedMean(componentScores);
-
-    setIsLoading(true);
-    
-    try {
-      // Save to database in real-time
-      // FRONTEND/src/components/RoomPage.js - Enhanced version
+// FRONTEND/src/roompage.js - Complete Clean Version
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 
@@ -410,9 +396,6 @@ function RoomPage() {
       alert('Please enter your judge name at the bottom of the page before saving scores.');
       return;
     }
-
-    // Save judge name to localStorage
-    localStorage.setItem('judgeName', judgeName.trim());
 
     const student = students.find(s => s.id === selectedStudent.id);
     const componentScores = studentScores[selectedStudent.id];
