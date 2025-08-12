@@ -348,6 +348,22 @@ function RoomPage() {
   };
 
   const handleStudentClick = (student) => {
+    // Check if this student already has saved scores
+    if (scoreSaved[student.id]) {
+      const confirmAction = window.confirm(
+        `${student.name} has already been evaluated.\n\n` +
+        `Weighted Score: ${calculateWeightedMean(studentScores[student.id]).toFixed(2)}\n\n` +
+        `Would you like to:\n` +
+        `• Click OK to modify/review the existing scores\n` +
+        `• Click Cancel to keep current scores\n\n` +
+        `Note: You can reset scores from within the scoring form.`
+      );
+      
+      if (!confirmAction) {
+        return; // User chose to keep current scores
+      }
+    }
+    
     setSelectedStudent(student);
     const initialScores = studentScores[student.id] || {
       Attention: 50,
@@ -625,10 +641,11 @@ function RoomPage() {
     }
   };
 
-  const handleResetStudentScore = (student) => {
+  const handleResetStudentScore = async () => {
+    const student = selectedStudent;
     const confirmReset = window.confirm(
-      `Are you sure you want to reset scores for ${student.name}?\n\n` +
-      `This will clear all saved scores for this student.`
+      `Are you sure you want to RESET all scores for ${student.name}?\n\n` +
+      `This will clear all saved scores and you'll need to start over.`
     );
     
     if (confirmReset) {
@@ -641,27 +658,40 @@ function RoomPage() {
       delete newSavedStatus[student.id];
       setScoreSaved(newSavedStatus);
       
+      // Reset to default scores in the form
+      setStudentScores({ 
+        ...newScores, 
+        [student.id]: {
+          Attention: 50,
+          Discovery: 50,
+          Solution: 50,
+          Commitment: 50,
+          Objections: 50,
+          Non_Verbals: 50,
+        }
+      });
+      
       // Also remove from database
       if (judgeName.trim()) {
-        fetch(`${process.env.REACT_APP_BACKEND_URL}/api/resetStudentScore`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            roomNumber: roomId,
-            studentId: student.id,
-            judgeName: judgeName.trim()
-          }),
-        }).then(response => {
+        try {
+          const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/resetStudentScore`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              roomNumber: roomId,
+              studentId: student.id,
+              judgeName: judgeName.trim()
+            }),
+          });
+          
           if (response.ok) {
-            alert(`Scores reset for ${student.name}`);
+            alert(`Scores reset for ${student.name}. Please enter new scores.`);
           }
-        }).catch(error => {
+        } catch (error) {
           console.error('Error resetting score:', error);
-        });
-      } else {
-        alert(`Scores reset locally for ${student.name}`);
+        }
       }
     }
   };
@@ -742,36 +772,24 @@ function RoomPage() {
       <div className="student-list-container">
         <div className="student-list">
           {filteredStudents.map((student, index) => (
-            <div key={index} className="student-box" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <div key={index} className="student-box">
               <button 
                 className={scoreSaved[student.id] ? "saved" : ""} 
                 onClick={() => handleStudentClick(student)}
                 style={{ 
                   backgroundColor: scoreSaved[student.id] ? '#d4edda' : '#f8f9fa',
                   color: scoreSaved[student.id] ? '#155724' : '#212529',
-                  flex: 1
+                  width: '100%',
+                  padding: '10px',
+                  border: '1px solid #dee2e6',
+                  borderRadius: '4px',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontSize: '14px'
                 }}
               >
                 {student.name} {scoreSaved[student.id] && '✓'}
               </button>
-              {scoreSaved[student.id] && (
-                <button
-                  onClick={() => handleResetStudentScore(student)}
-                  title="Reset scores for this student"
-                  style={{
-                    padding: '5px 10px',
-                    backgroundColor: '#dc3545',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '3px',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    minWidth: '60px'
-                  }}
-                >
-                  Reset
-                </button>
-              )}
             </div>
           ))}
         </div>
@@ -910,6 +928,13 @@ function RoomPage() {
                 style={{ backgroundColor: isLoading ? '#6c757d' : '#28a745' }}
               >
                 {isLoading ? 'Saving...' : 'Save Score (Real-time)'}
+              </button>
+              <button 
+                type="button" 
+                onClick={handleResetStudentScore}
+                style={{ backgroundColor: '#dc3545' }}
+              >
+                Reset Scores
               </button>
               <button type="button" onClick={handleCloseForm}>Close</button>
             </form>
