@@ -269,6 +269,7 @@ function RoomPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [showUnscoredConfirmation, setShowUnscoredConfirmation] = useState(false);
   const [unscoredList, setUnscoredList] = useState([]);
+  const [showBestCandidateWarning, setShowBestCandidateWarning] = useState(false);
 
   useEffect(() => {
     fetchStudents();
@@ -401,6 +402,23 @@ function RoomPage() {
     const componentScores = studentScores[selectedStudent.id];
     const weightedMean = calculateWeightedMean(componentScores);
 
+    // Show confirmation dialog before saving
+    const confirmSave = window.confirm(
+      `Ready to save scores for ${student.name}?\n\n` +
+      `Weighted Score: ${weightedMean.toFixed(2)}\n` +
+      `• Attention: ${componentScores.Attention}\n` +
+      `• Discovery: ${componentScores.Discovery}\n` +
+      `• Solution: ${componentScores.Solution}\n` +
+      `• Commitment: ${componentScores.Commitment}\n` +
+      `• Objections: ${componentScores.Objections}\n` +
+      `• Non-Verbals: ${componentScores.Non_Verbals}\n\n` +
+      `Click OK to save or Cancel to continue editing.`
+    );
+
+    if (!confirmSave) {
+      return; // User chose not to save yet
+    }
+
     setIsLoading(true);
     
     try {
@@ -498,8 +516,18 @@ function RoomPage() {
     setUnscoredList([]);
     
     if (proceedAnyway) {
-      proceedWithFinalSubmission();
+      // Check if best candidate is selected
+      if (!bestCandidate.trim()) {
+        setShowBestCandidateWarning(true);
+      } else {
+        proceedWithFinalSubmission();
+      }
     }
+  };
+
+  const handleBestCandidateWarning = () => {
+    setShowBestCandidateWarning(false);
+    // User must go back and select best candidate - no option to proceed without it
   };
 
   const proceedWithFinalSubmission = () => {
@@ -520,8 +548,9 @@ function RoomPage() {
       return;
     }
 
+    // Double-check best candidate is selected (should never reach here without it)
     if (!bestCandidate.trim()) {
-      alert('Please select the best candidate before submitting.');
+      setShowBestCandidateWarning(true);
       return;
     }
 
@@ -574,6 +603,69 @@ function RoomPage() {
       });
   };
 
+  const handleResetAllScores = () => {
+    const confirmReset = window.confirm(
+      '⚠️ WARNING: This will reset ALL scores for this room.\n\n' +
+      'All your evaluations will be cleared and you will need to score all students again.\n\n' +
+      'Are you sure you want to continue?'
+    );
+    
+    if (confirmReset) {
+      const doubleConfirm = window.confirm(
+        'This action cannot be undone. Please confirm once more to reset all scores.'
+      );
+      
+      if (doubleConfirm) {
+        setStudentScores({});
+        setScoreSaved({});
+        setBestCandidate('');
+        setHasSubmittedFinal(false);
+        alert('All scores have been reset. You can now start fresh evaluation.');
+      }
+    }
+  };
+
+  const handleResetStudentScore = (student) => {
+    const confirmReset = window.confirm(
+      `Are you sure you want to reset scores for ${student.name}?\n\n` +
+      `This will clear all saved scores for this student.`
+    );
+    
+    if (confirmReset) {
+      // Remove from local state
+      const newScores = { ...studentScores };
+      delete newScores[student.id];
+      setStudentScores(newScores);
+      
+      const newSavedStatus = { ...scoreSaved };
+      delete newSavedStatus[student.id];
+      setScoreSaved(newSavedStatus);
+      
+      // Also remove from database
+      if (judgeName.trim()) {
+        fetch(`${process.env.REACT_APP_BACKEND_URL}/api/resetStudentScore`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            roomNumber: roomId,
+            studentId: student.id,
+            judgeName: judgeName.trim()
+          }),
+        }).then(response => {
+          if (response.ok) {
+            alert(`Scores reset for ${student.name}`);
+          }
+        }).catch(error => {
+          console.error('Error resetting score:', error);
+        });
+      } else {
+        alert(`Scores reset locally for ${student.name}`);
+      }
+    }
+  };
+
   const filteredStudents = students.filter(student => {
     const fullName = student.name.toLowerCase();
     const query = searchQuery.toLowerCase();
@@ -586,8 +678,21 @@ function RoomPage() {
       <Link to="/">Back to Homepage</Link>
       
       {hasSubmittedFinal && (
-        <div style={{ padding: '10px', backgroundColor: '#d4edda', color: '#155724', margin: '10px 0', borderRadius: '5px' }}>
-          ✓ You have already submitted final scores for this room
+        <div style={{ 
+          padding: '15px', 
+          backgroundColor: '#fff3cd', 
+          color: '#856404', 
+          margin: '10px 0', 
+          borderRadius: '5px',
+          border: '1px solid #ffeaa7'
+        }}>
+          <strong>⚠️ Previous Submission Detected</strong>
+          <p style={{ margin: '10px 0 0 0' }}>
+            You have already submitted final scores for this room.
+          </p>
+          <p style={{ margin: '5px 0' }}>
+            You can still re-evaluate individual students and submit again if needed.
+          </p>
         </div>
       )}
 
@@ -637,17 +742,36 @@ function RoomPage() {
       <div className="student-list-container">
         <div className="student-list">
           {filteredStudents.map((student, index) => (
-            <div key={index} className="student-box">
+            <div key={index} className="student-box" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
               <button 
                 className={scoreSaved[student.id] ? "saved" : ""} 
                 onClick={() => handleStudentClick(student)}
                 style={{ 
                   backgroundColor: scoreSaved[student.id] ? '#d4edda' : '#f8f9fa',
-                  color: scoreSaved[student.id] ? '#155724' : '#212529'
+                  color: scoreSaved[student.id] ? '#155724' : '#212529',
+                  flex: 1
                 }}
               >
                 {student.name} {scoreSaved[student.id] && '✓'}
               </button>
+              {scoreSaved[student.id] && (
+                <button
+                  onClick={() => handleResetStudentScore(student)}
+                  title="Reset scores for this student"
+                  style={{
+                    padding: '5px 10px',
+                    backgroundColor: '#dc3545',
+                    color: 'white',
+                    border: 'none',
+                    borderRadius: '3px',
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    minWidth: '60px'
+                  }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -709,6 +833,43 @@ function RoomPage() {
                 Confirm & Submit
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showBestCandidateWarning && (
+        <div className="overlay">
+          <div className="form-container" style={{ maxWidth: '500px', textAlign: 'center' }}>
+            <h3>❌ Best Candidate Required</h3>
+            <div style={{ 
+              backgroundColor: '#f8d7da', 
+              border: '1px solid #f5c6cb', 
+              borderRadius: '5px', 
+              padding: '20px', 
+              marginBottom: '20px'
+            }}>
+              <p style={{ fontSize: '16px', margin: '0', fontWeight: 'bold' }}>
+                You must select the best candidate before submitting.
+              </p>
+            </div>
+            <p style={{ fontSize: '14px', color: '#666', marginBottom: '20px' }}>
+              Please select the best performing student from the dropdown menu below before final submission.
+            </p>
+            <button
+              onClick={handleBestCandidateWarning}
+              style={{
+                padding: '12px 40px',
+                backgroundColor: '#007bff',
+                color: 'white',
+                border: 'none',
+                borderRadius: '5px',
+                cursor: 'pointer',
+                fontSize: '16px',
+                fontWeight: 'bold'
+              }}
+            >
+              OK, I'll Select Best Candidate
+            </button>
           </div>
         </div>
       )}
@@ -786,9 +947,13 @@ function RoomPage() {
         className="submit-button" 
         type="button" 
         onClick={handleSubmitAllScores}
-        disabled={isLoading || hasSubmittedFinal}
+        disabled={isLoading}
+        style={{
+          backgroundColor: hasSubmittedFinal ? '#ffc107' : '#28a745',
+          color: hasSubmittedFinal ? '#000' : '#fff'
+        }}
       >
-        {isLoading ? 'Submitting...' : hasSubmittedFinal ? 'Already Submitted' : 'Submit All Scores (Final)'}
+        {isLoading ? 'Submitting...' : hasSubmittedFinal ? 'Re-Submit Updated Scores' : 'Submit All Scores (Final)'}
       </button>
     </div>
   );

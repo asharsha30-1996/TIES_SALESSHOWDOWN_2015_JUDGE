@@ -45,6 +45,35 @@ const router = express.Router();
 
 module.exports = function(db) {
   
+  // NEW ROUTE: Reset individual student score
+  router.post('/resetStudentScore', async (req, res) => {
+    try {
+      const { roomNumber, studentId, judgeName } = req.body;
+
+      if (!roomNumber || !studentId || !judgeName) {
+        return res.status(400).json({ message: 'Invalid request data' });
+      }
+
+      console.log(`Resetting score for student ${studentId} by judge ${judgeName} in room ${roomNumber}`);
+
+      // Delete the individual score record
+      const result = await db.collection('individual_scores').deleteOne({
+        roomNumber: parseInt(roomNumber),
+        studentId: studentId,
+        judgeName: judgeName
+      });
+
+      if (result.deletedCount > 0) {
+        res.status(200).json({ message: 'Score reset successfully' });
+      } else {
+        res.status(404).json({ message: 'No score found to reset' });
+      }
+    } catch (error) {
+      console.error('Error resetting score:', error);
+      res.status(500).json({ message: 'Error resetting score' });
+    }
+  });
+
   // NEW ROUTE: Save individual student score (real-time saving)
   router.post('/saveScore', async (req, res) => {
     try {
@@ -156,18 +185,19 @@ module.exports = function(db) {
     }
   });
 
-  // EXISTING ROUTE: Submit all scores (simplified - only submits scored students)
+  // EXISTING ROUTE: Submit all scores (best candidate is mandatory)
   router.post('/submitAllScores', async (req, res) => {
     try {
       const { roomNumber, judgeName, bestCandidate, scores } = req.body;
 
-      // Validate request data
+      // Validate request data - bestCandidate is REQUIRED
       if (!roomNumber || !judgeName || !bestCandidate || !scores || !Array.isArray(scores)) {
-        return res.status(400).json({ message: 'Invalid request data' });
+        return res.status(400).json({ message: 'Invalid request data - all fields including best candidate are required' });
       }
 
       console.log('Final submission - Room:', roomNumber, 'Judge:', judgeName);
       console.log('Students scored:', scores.length);
+      console.log('Best Candidate:', bestCandidate);
 
       // Store the final submission in scores_buyer collection
       await db.collection('scores_buyer').insertOne({
